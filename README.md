@@ -1,116 +1,83 @@
 # DigitalPersona Bridge
 
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-blue.svg)](https://github.com)
-[![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.15-green.svg)](https://python.org)
-[![GUI](https://img.shields.io/badge/GUI-PySide6%20(Qt%206)-orange.svg)](https://qt.io)
-[![Encryption](https://img.shields.io/badge/Security-AES--256--GCM-red.svg)](https://cryptography.io)
-[![Tests](https://img.shields.io/badge/Tests-16%20Passed-brightgreen.svg)](https://pytest.org)
+DigitalPersona Bridge is a desktop application for working with DigitalPersona fingerprint readers and a student attendance service. It provides fingerprint enrollment, 1:1 verification, 1:N identification, local encrypted template storage, and an SQLite queue for attendance events awaiting synchronization.
 
-**DigitalPersona Bridge** is an enterprise cross-platform desktop application designed to communicate directly with DigitalPersona optical fingerprint scanners (U.are.U 4500 and 5000 Series), capture biometric minutiae, securely manage encrypted student fingerprint templates, and synchronize attendance events with centralized University Student Attendance and Management Systems (SAMS).
+The application is built with Python and PySide6. Native scanner access requires the vendor's DigitalPersona SDK and drivers; without a usable native SDK, the application falls back to its mock adapter. **Mock mode is for development and testing only, not for collecting production attendance or biometric data.**
 
----
+## Features
 
-## Key Features
+- Hardware abstraction for Windows and Linux, plus a mock adapter for development.
+- Multi-sample enrollment and biometric verification/identification workflows.
+- Biometric templates encrypted at rest using AES-256-GCM.
+- Local SQLite storage and queued attendance synchronization through a REST API.
+- Desktop interface with dark and light themes.
 
-- **Hardware Integration:** Communicates with DigitalPersona readers using the official HID DigitalPersona C SDK (`libdpfpdd.so` / `dpfpdd.dll` and `libdpfj.so` / `dpfj.dll`).
-- **Supported Models:** DigitalPersona U.are.U 4500, 5100, 5160, 5200, and 5300.
-- **Cross-Platform:** Seamless operation on both **Linux** (Ubuntu, Fedora, Debian, RHEL) and **Windows** (10, 11).
-- **High-Fidelity Mock Adapter:** Built-in development simulator with realistic ridge generation, minutiae synthesis, quality metrics, and test hooks.
-- **Biometric Security:** Biometric templates encrypted at rest with **AES-256-GCM** authenticated encryption with student-binding AAD.
-- **4-Sample Progressive Enrollment:** Full multi-sample enrollment compliant with DigitalPersona SDK requirements.
-- **1:1 Verification & 1:N Identification:** Rapid biometric comparison and one-to-many attendance identification.
-- **Offline-First Resilience:** Local SQLite attendance buffer that queues events when offline and flushes with exponential backoff upon reconnection.
-- **Modern Enterprise GUI:** Polished PySide6 interface with responsive dark and light themes, metrics cards, and optical sensor animations.
+Reader compatibility depends on the installed HID DigitalPersona SDK, drivers, and device. See the platform installation guides for supported setup details.
 
----
+## Requirements
 
-## Directory Structure
+- Python 3.10 or later (use a version supported by your platform and installed SDK).
+- Windows 10/11 or a supported Linux distribution.
+- For physical scanner use: a compatible DigitalPersona reader, its driver, and the official HID DigitalPersona SDK.
+- For Linux: USB permissions configured for the account running the application.
 
-```
-digitalpersona-bridge/
-├── main.py                     # Standalone desktop application entry point
-├── requirements.txt            # Python dependencies
-├── pyproject.toml              # Pytest configuration
-├── .env.example                # Example environment variables
-├── README.md                   # Application documentation
-├── app/
-│   ├── core/                   # Configuration, exceptions, sanitized logging
-│   ├── hardware/               # Device abstraction, Windows/Linux/Mock adapters
-│   ├── security/               # AES-256-GCM encryption & key management
-│   ├── database/               # SQLite schema, migrations, and DAOs
-│   ├── api/                    # REST API client & Pydantic models
-│   ├── services/               # Biometrics, capture, enrollment, sync services
-│   └── gui/                    # PySide6 main window, components, views, themes
-├── native/
-│   ├── linux/                  # C helper wrapper for libdpfpdd.so / libdpfj.so
-│   └── windows/                # C helper wrapper for dpfpdd.dll / dpfj.dll
-├── packaging/                  # PyInstaller build specs for Windows & Linux
-├── scripts/                    # Udev setup and run scripts
-├── tests/                      # 16 automated tests (database, crypto, biometrics, GUI)
-└── docs/                       # Detailed installation & SDK documentation
-```
+## Install and run
 
----
-
-## Quick Start Guide
-
-### 1. Environment Setup
+From the project directory, create and activate a virtual environment, then install the dependencies:
 
 ```bash
-# Clone repository
-cd digitalpersona-bridge
-
-# Create Python virtual environment
 python3 -m venv .venv
-source .venv/bin/activate       # On Windows: .venv\Scripts\activate
-
-# Install dependencies
-pip install --upgrade pip
-pip install -r requirements.txt
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 ```
 
-### 2. Configure USB Permissions (Linux only)
+On Windows, activate the environment with `.venv\Scripts\activate` and use `python` in place of `python3` if needed.
 
-If running on Linux, grant access to USB scanner devices without requiring root:
+On Linux, configure scanner access with the provided udev script when using physical hardware:
+
 ```bash
 sudo bash scripts/setup_linux_udev.sh
 ```
 
-### 3. Run Self-Test Diagnostics (Headless)
+Run the headless hardware diagnostic, launch the GUI, or explicitly select the mock adapter:
 
 ```bash
 python main.py --headless-test
+python main.py
+python main.py --mock
 ```
 
-### 4. Run Automated Test Suite
+Other supported options:
+
+- `--db PATH` — use a specific SQLite database file.
+- `--sdk-path PATH` — specify the directory containing the native SDK libraries.
+
+Run the automated tests with:
 
 ```bash
 pytest tests -v
 ```
 
-### 5. Launch the Desktop Application
+## Configuration and data
 
-```bash
-python main.py
-```
+Copy `.env.example` to `.env` to configure the application. The configuration loader reads `.env` from the current working directory (and then `~/.digitalpersona-bridge/.env`). Common settings include:
 
-To run explicitly in development mock mode (without physical hardware connected):
-```bash
-python main.py --mock
-```
+- `API_BASE_URL`, `API_TOKEN`, and `DEVICE_ID` for the attendance service.
+- `SDK_OVERRIDE_PATH` for a custom native SDK location.
+- `FORCE_MOCK_HARDWARE=true` to always use the mock adapter.
+- `DATA_DIR` for local application data and logs.
 
----
+Environment variables take precedence over values in the example file. The database, generated encryption key, and logs are stored under `~/.digitalpersona-bridge` by default, with a local data-directory fallback if that location is not writable. Protect the encryption key and back it up securely: encrypted templates cannot be recovered if their key is lost. Do not commit `.env`, API tokens, encryption keys, or biometric data.
 
 ## Documentation
 
-- [Windows Installation Guide](docs/WINDOWS_INSTALLATION.md)
-- [Linux Installation Guide](docs/LINUX_INSTALLATION.md)
-- [DigitalPersona SDK Integration Guide](docs/SDK_INTEGRATION_GUIDE.md)
-- [Hardware Testing Checklist](docs/HARDWARE_TESTING_CHECKLIST.md)
-- [System Architecture](docs/ARCHITECTURE.md)
-
----
+- [Linux installation](docs/LINUX_INSTALLATION.md)
+- [Windows installation](docs/WINDOWS_INSTALLATION.md)
+- [DigitalPersona SDK integration](docs/SDK_INTEGRATION_GUIDE.md)
+- [Hardware testing checklist](docs/HARDWARE_TESTING_CHECKLIST.md)
+- [System architecture](docs/ARCHITECTURE.md)
 
 ## License
 
-Licensed under the MIT License. Official DigitalPersona SDK binaries are proprietary to HID Global.
+The application is licensed under the MIT License. DigitalPersona SDKs, drivers, and related binaries are proprietary and are subject to HID Global's terms.
